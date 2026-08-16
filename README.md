@@ -7,14 +7,14 @@ Local Model Hub est un petit repo pour:
 - installer `llama.cpp` si besoin
 - enregistrer des raccourcis de lancement local
 - servir plusieurs modèles sur des ports distincts
-- générer une config Continue exploitable tout de suite
+- générer une config OpenCode exploitable tout de suite
 
 ## Ce que ce repo fait
 
 - expose un manifeste central des modèles dans [`models.json`](./models.json)
 - installe des commandes dans `~/.local/bin`
 - démarre un modèle local avec `llama-server`
-- exporte les modèles vers `~/.continue/config.yaml`
+- exporte les modèles vers `~/.config/opencode/opencode.json` ou `opencode.jsonc`
 - permet de lancer des profils complets avec `modelhub up`
 
 ## Installation
@@ -54,10 +54,10 @@ Afficher les profils:
 modelhub profiles
 ```
 
-Synchroniser la config Continue:
+Synchroniser la config OpenCode:
 
 ```bash
-modelhub continue sync
+modelhub opencode sync
 ```
 
 Démarrer tous les modèles du profil par defaut:
@@ -88,33 +88,38 @@ Les modeles configures dans ce repo sont:
 - `gemma4-26b` -> `ggml-org/gemma-4-26B-A4B-it-GGUF`
 - `qwen3` -> `ggml-org/Qwen3-4B-Instruct-2507-Q8_0-GGUF`
 - `qwen3-14b` -> `ggml-org/Qwen3-14B-GGUF`
+- `qwen3.8-27b` -> `unsloth/Qwen3.8-27B-GGUF`
+- `ministral3-8b` -> `ggml-org/Ministral-3-8B-Instruct-2512-GGUF`
+- `ministral3-14b` -> `ggml-org/Ministral-3-14B-Instruct-2512-GGUF`
 - `qwen3-coder` -> `ggml-org/Qwen3-Coder-30B-A3B-Instruct-Q8_0-GGUF`
 
-Chaque entree a son propre port local pour que Continue puisse les distinguer.
+Chaque entree a son propre port local pour qu'OpenCode puisse les distinguer.
 
 ## Profils
 
 Les profils permettent de lancer un groupe de modeles sans memoriser les IDs:
 
 - `all` -> tous les modeles
-- `daily` -> `gemma4`, `qwen3`
-- `heavy` -> `gemma4-26b`, `qwen3-14b`, `qwen3-coder`
-- `code` -> `qwen3`, `qwen3-14b`, `qwen3-coder`
+- `daily` -> `gemma4`, `qwen3`, `ministral3-8b`
+- `heavy` -> `gemma4-26b`, `qwen3-14b`, `qwen3.8-27b`, `ministral3-14b`, `qwen3-coder`
+- `code` -> `qwen3`, `qwen3-14b`, `qwen3.8-27b`, `ministral3-8b`, `ministral3-14b`, `qwen3-coder`
 
-## Continue
+## OpenCode
 
-Une fois `modelhub continue sync` execute, Continue lit:
+Une fois `modelhub opencode sync` execute, OpenCode lit:
 
 ```bash
-~/.continue/config.yaml
+~/.config/opencode/opencode.json(c)
 ```
 
-Tu peux ensuite ouvrir Continue dans VS Code et choisir un modele local dans la liste.
+Le hub ajoute un fournisseur OpenAI-compatible par modèle, avec son propre port
+`llama-server`. Les autres réglages OpenCode, notamment les serveurs MCP, sont
+préservés pendant la synchronisation.
 
 Si tu modifies `models.json`, relance:
 
 ```bash
-modelhub continue sync
+modelhub opencode sync
 ```
 
 ## Ajouter un nouveau modele
@@ -125,15 +130,12 @@ Ajoute une entree dans [`models.json`](./models.json) avec:
 - `label`
 - `hf_repo`
 - `port`
-- `roles`
-- `capabilities`
-- `system_message` optionnel
 
 Ensuite relance:
 
 ```bash
 ./install.sh
-modelhub continue sync
+modelhub opencode sync
 ```
 
 ## Utilisation recommandee
@@ -144,10 +146,12 @@ Pour un usage quotidien:
 modelhub up daily
 ```
 
-Puis lance Continue dans ton editeur et choisis:
+Puis lance OpenCode dans ton éditeur et choisis:
 
 - `Gemma 4 Local`
 - `Qwen 3 Local`
+- `Ministral 3 8B Local` pour un modèle quotidien léger
+- `Qwen 3.8 27B Local` pour les tâches lourdes de code
 
 Pour du code plus lourd:
 
@@ -171,10 +175,26 @@ rehash
 
 Sous Windows, rouvre simplement le terminal après avoir ajouté `~/.local/bin` au `PATH`.
 
-Si Continue ne voit pas les modeles:
+Si OpenCode ne voit pas les modèles:
 
 ```bash
-modelhub continue sync
+modelhub opencode sync
+```
+
+Le modèle `qwen3.8-27b` est téléchargé automatiquement par `llama-server` lors
+de son premier lancement:
+
+```bash
+qwen3.8-27b serve
+```
+
+La quantification `Q4_K_M` de Qwen3.8 représente environ 17 Go de téléchargement.
+
+Pour Ministral 3:
+
+```bash
+ministral3-8b serve
+ministral3-14b serve
 ```
 
 Si un port est deja pris, change le `port` de l'entree concernee dans `models.json`.
