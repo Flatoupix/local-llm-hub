@@ -27,10 +27,22 @@
       "port": 8085
     },
     {
-      "id": "qwen3.6-27b",
-      "label": "Qwen 3.6 27B Local",
-      "hf_repo": "ggml-org/Qwen3.6-27B-GGUF",
+      "id": "qwen3.8-27b",
+      "label": "Qwen 3.8 27B Local",
+      "hf_repo": "unsloth/Qwen3.8-27B-GGUF",
       "port": 8086
+    },
+    {
+      "id": "ministral3-8b",
+      "label": "Ministral 3 8B Local",
+      "hf_repo": "ggml-org/Ministral-3-8B-Instruct-2512-GGUF",
+      "port": 8087
+    },
+    {
+      "id": "ministral3-14b",
+      "label": "Ministral 3 14B Local",
+      "hf_repo": "ggml-org/Ministral-3-14B-Instruct-2512-GGUF",
+      "port": 8088
     },
     {
       "id": "qwen3-coder",
@@ -40,9 +52,9 @@
     }
   ],
   "profiles": {
-    "all": ["gemma4", "qwen3", "gemma4-26b", "qwen3-14b", "qwen3.6-27b", "qwen3-coder"],
-    "daily": ["gemma4", "qwen3"],
-    "heavy": ["gemma4-26b", "qwen3-14b", "qwen3.6-27b", "qwen3-coder"],
-    "code": ["qwen3", "qwen3-14b", "qwen3.6-27b", "qwen3-coder"]
+    "all": ["gemma4", "qwen3", "gemma4-26b", "qwen3-14b", "qwen3.8-27b", "ministral3-8b", "ministral3-14b", "qwen3-coder"],
+    "daily": ["gemma4", "qwen3", "ministral3-8b"],
+    "heavy": ["gemma4-26b", "qwen3-14b", "qwen3.8-27b", "ministral3-14b", "qwen3-coder"],
+    "code": ["qwen3", "qwen3-14b", "qwen3.8-27b", "ministral3-8b", "ministral3-14b", "qwen3-coder"]
   }
 }

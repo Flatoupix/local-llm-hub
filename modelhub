@@ -137,7 +137,11 @@ def setup_dependencies() -> None:
 
 
 def infer_invocation_model(argv0: str) -> str | None:
-    name = Path(argv0).stem
+    name = Path(argv0).name
+    for suffix in (".cmd", ".ps1"):
+        if name.endswith(suffix):
+            name = name[: -len(suffix)]
+            break
     return name if name in models_by_id() else None
 
 

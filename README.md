@@ -88,7 +88,9 @@ Les modeles configures dans ce repo sont:
 - `gemma4-26b` -> `ggml-org/gemma-4-26B-A4B-it-GGUF`
 - `qwen3` -> `ggml-org/Qwen3-4B-Instruct-2507-Q8_0-GGUF`
 - `qwen3-14b` -> `ggml-org/Qwen3-14B-GGUF`
-- `qwen3.6-27b` -> `ggml-org/Qwen3.6-27B-GGUF`
+- `qwen3.8-27b` -> `unsloth/Qwen3.8-27B-GGUF`
+- `ministral3-8b` -> `ggml-org/Ministral-3-8B-Instruct-2512-GGUF`
+- `ministral3-14b` -> `ggml-org/Ministral-3-14B-Instruct-2512-GGUF`
 - `qwen3-coder` -> `ggml-org/Qwen3-Coder-30B-A3B-Instruct-Q8_0-GGUF`
 
 Chaque entree a son propre port local pour qu'OpenCode puisse les distinguer.
@@ -98,9 +100,9 @@ Chaque entree a son propre port local pour qu'OpenCode puisse les distinguer.
 Les profils permettent de lancer un groupe de modeles sans memoriser les IDs:
 
 - `all` -> tous les modeles
-- `daily` -> `gemma4`, `qwen3`
-- `heavy` -> `gemma4-26b`, `qwen3-14b`, `qwen3.6-27b`, `qwen3-coder`
-- `code` -> `qwen3`, `qwen3-14b`, `qwen3.6-27b`, `qwen3-coder`
+- `daily` -> `gemma4`, `qwen3`, `ministral3-8b`
+- `heavy` -> `gemma4-26b`, `qwen3-14b`, `qwen3.8-27b`, `ministral3-14b`, `qwen3-coder`
+- `code` -> `qwen3`, `qwen3-14b`, `qwen3.8-27b`, `ministral3-8b`, `ministral3-14b`, `qwen3-coder`
 
 ## OpenCode
 
@@ -148,7 +150,8 @@ Puis lance OpenCode dans ton éditeur et choisis:
 
 - `Gemma 4 Local`
 - `Qwen 3 Local`
-- `Qwen 3.6 27B Local` pour les tâches lourdes de code
+- `Ministral 3 8B Local` pour un modèle quotidien léger
+- `Qwen 3.8 27B Local` pour les tâches lourdes de code
 
 Pour du code plus lourd:
 
@@ -178,13 +181,20 @@ Si OpenCode ne voit pas les modèles:
 modelhub opencode sync
 ```
 
-Le modèle `qwen3.6-27b` est téléchargé automatiquement par `llama-server` lors
+Le modèle `qwen3.8-27b` est téléchargé automatiquement par `llama-server` lors
 de son premier lancement:
 
 ```bash
-qwen3.6-27b serve
+qwen3.8-27b serve
 ```
 
-La quantification `Q4_K_M` représente environ 19 Go de téléchargement.
+La quantification `Q4_K_M` de Qwen3.8 représente environ 17 Go de téléchargement.
+
+Pour Ministral 3:
+
+```bash
+ministral3-8b serve
+ministral3-14b serve
+```
 
 Si un port est deja pris, change le `port` de l'entree concernee dans `models.json`.
