@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -18,9 +19,10 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parent
 MANIFEST = ROOT / "models.json"
-CONTINUE_CONFIG = Path.home() / ".continue" / "config.yaml"
+OPENCODE_CONFIG_DIR = Path.home() / ".config" / "opencode"
 LOCAL_BIN = Path.home() / ".local" / "bin"
-KNOWN_COMMANDS = {"install", "list", "serve", "up", "continue", "help", "-h", "--help"}
+MANAGED_PROVIDER_PREFIX = "local-model-hub-"
+KNOWN_COMMANDS = {"install", "list", "serve", "up", "opencode", "help", "-h", "--help"}
 MODELHUB_PYTHON = sys.executable
 
 
@@ -253,38 +255,134 @@ def start_many(model_ids: Iterable[str], wait: bool = True) -> int:
     return 0
 
 
-def continue_model_entry(model: dict) -> str:
-    lines = [
-        "  - name: " + model["label"],
-        "    provider: " + model.get("provider", "openai"),
-        "    model: " + model["hf_repo"],
-        f"    apiBase: http://{os.environ.get('MODELHUB_HOST', load_manifest().get('default_host', '127.0.0.1'))}:{model['port']}/v1",
-        "    apiKey: none",
-        "    roles:",
-    ]
-    lines.extend([f"      - {role}" for role in model.get("roles", ["chat", "edit", "apply"])])
-    if model.get("capabilities"):
-        lines.append("    capabilities:")
-        lines.extend([f"      - {cap}" for cap in model["capabilities"]])
-    if model.get("system_message"):
-        lines.append("    systemMessage: |")
-        lines.extend([f"      {line}" for line in model["system_message"].splitlines()])
-    return "\n".join(lines)
+def opencode_config_path() -> Path:
+    jsonc = OPENCODE_CONFIG_DIR / "opencode.jsonc"
+    json_path = OPENCODE_CONFIG_DIR / "opencode.json"
+    if jsonc.exists():
+        return jsonc
+    return json_path
 
 
-def write_continue_config(path: Path) -> None:
+def strip_jsonc_comments(text: str) -> str:
+    """Remove JSONC comments while keeping comment markers inside strings."""
+    output: list[str] = []
+    in_string = False
+    escaped = False
+    in_line_comment = False
+    in_block_comment = False
+    index = 0
+    while index < len(text):
+        char = text[index]
+        next_char = text[index + 1] if index + 1 < len(text) else ""
+        if in_line_comment:
+            if char in "\r\n":
+                in_line_comment = False
+                output.append(char)
+            index += 1
+            continue
+        if in_block_comment:
+            if char == "*" and next_char == "/":
+                in_block_comment = False
+                index += 2
+            else:
+                index += 1
+            continue
+        if in_string:
+            output.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            index += 1
+            continue
+        if char == '"':
+            in_string = True
+            output.append(char)
+        elif char == "/" and next_char == "/":
+            in_line_comment = True
+            index += 1
+        elif char == "/" and next_char == "*":
+            in_block_comment = True
+            index += 1
+        else:
+            output.append(char)
+        index += 1
+    return re.sub(r",\s*([}\]])", r"\1", "".join(output))
+
+
+def load_opencode_config(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(strip_jsonc_comments(path.read_text(encoding="utf-8")))
+    except json.JSONDecodeError as exc:
+        raise SystemExit(
+            f"Cannot parse OpenCode config {path}: {exc}. "
+            "Fix the file or pass a separate path to `modelhub opencode sync`."
+        )
+
+
+def opencode_provider_id(model: dict) -> str:
+    return f"{MANAGED_PROVIDER_PREFIX}{model['id']}"
+
+
+def opencode_provider_entry(model: dict) -> dict:
+    return {
+        "npm": "@ai-sdk/openai-compatible",
+        "name": f"Local Model Hub · {model['label']}",
+        "options": {"baseURL": port_url(model) + "/v1"},
+        "models": {model["hf_repo"]: {"name": model["label"]}},
+    }
+
+
+def opencode_config_fragment() -> dict:
     data = load_manifest()
+    models = data["models"]
+    return {
+        "$schema": "https://opencode.ai/config.json",
+        "model": f"{opencode_provider_id(models[0])}/{models[0]['hf_repo']}",
+        "provider": {
+            opencode_provider_id(model): opencode_provider_entry(model) for model in models
+        },
+    }
+
+
+def is_legacy_llama_provider(provider_id: str, provider: object, first_model: dict) -> bool:
+    if provider_id != "llama.cpp" or not isinstance(provider, dict):
+        return False
+    return (
+        provider.get("name") == "llama-server (local)"
+        and provider.get("options", {}).get("baseURL") == port_url(first_model) + "/v1"
+        and set(provider.get("models", {})) == {first_model["hf_repo"]}
+    )
+
+
+def write_json_atomically(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    body = [
-        "name: " + data["name"],
-        "version: 0.0.1",
-        "schema: v1",
-        "",
-        "models:",
-    ]
-    for model in data["models"]:
-        body.append(continue_model_entry(model))
-    path.write_text("\n".join(body) + "\n", encoding="utf-8")
+    temporary = path.with_name(f".{path.name}.tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+def write_opencode_config(path: Path) -> None:
+    current = load_opencode_config(path)
+    fragment = opencode_config_fragment()
+    first_model = load_manifest()["models"][0]
+    current.setdefault("$schema", fragment["$schema"])
+
+    providers = current.setdefault("provider", {})
+    for provider_id in list(providers):
+        if provider_id.startswith(MANAGED_PROVIDER_PREFIX) or is_legacy_llama_provider(
+            provider_id, providers[provider_id], first_model
+        ):
+            del providers[provider_id]
+    providers.update(fragment["provider"])
+
+    if not current.get("model") or current["model"].startswith(("llama.cpp/", MANAGED_PROVIDER_PREFIX)):
+        current["model"] = fragment["model"]
+    write_json_atomically(path, current)
 
 
 def print_models() -> None:
@@ -299,22 +397,16 @@ def print_profiles() -> None:
         print(f"{name:8} {', '.join(model_ids)}")
 
 
-def command_continue(args: argparse.Namespace) -> None:
+def command_opencode(args: argparse.Namespace) -> None:
+    path = getattr(args, "path", None)
+    target = Path(path) if path else opencode_config_path()
     if args.subcommand == "sync":
-        target = Path(args.path) if args.path else CONTINUE_CONFIG
-        write_continue_config(target)
-        print(f"Wrote Continue config to {target}")
+        write_opencode_config(target)
+        print(f"Wrote OpenCode config to {target}")
     elif args.subcommand == "print":
-        data = load_manifest()
-        print("name: " + data["name"])
-        print("version: 0.0.1")
-        print("schema: v1")
-        print()
-        print("models:")
-        for model in data["models"]:
-            print(continue_model_entry(model))
+        print(json.dumps(opencode_config_fragment(), ensure_ascii=False, indent=2))
     else:
-        raise SystemExit("Usage: modelhub continue [sync|print]")
+        raise SystemExit("Usage: modelhub opencode [sync|print]")
 
 
 def main(argv: list[str]) -> None:
@@ -333,11 +425,11 @@ def main(argv: list[str]) -> None:
     up_parser = sub.add_parser("up")
     up_parser.add_argument("selection", nargs="?")
 
-    cont = sub.add_parser("continue")
-    cont_sub = cont.add_subparsers(dest="subcommand")
-    sync = cont_sub.add_parser("sync")
+    opencode = sub.add_parser("opencode")
+    opencode_sub = opencode.add_subparsers(dest="subcommand")
+    sync = opencode_sub.add_parser("sync")
     sync.add_argument("path", nargs="?")
-    cont_sub.add_parser("print")
+    opencode_sub.add_parser("print")
 
     parser.add_argument("rest", nargs=argparse.REMAINDER)
 
@@ -369,8 +461,8 @@ def main(argv: list[str]) -> None:
         selection = args.selection or "all"
         model_ids = resolve_selection(selection)
         raise SystemExit(start_many(model_ids))
-    elif args.cmd == "continue":
-        command_continue(args)
+    elif args.cmd == "opencode":
+        command_opencode(args)
     else:
         parser.print_help()
 
