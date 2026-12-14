@@ -1,13 +1,21 @@
 # Local Model Hub
 
-Télécharge, lance et branche tes modèles locaux en une commande.
+Une CLI Python pour choisir les modèles servis par `llama.cpp`, leur attribuer des ports distincts et préparer la configuration de Continue.
 
-Local Model Hub est un petit repo pour:
+## Explorer sans installer de modèle
 
-- installer `llama.cpp` si besoin
-- enregistrer des raccourcis de lancement local
-- servir plusieurs modèles sur des ports distincts
-- générer une config Continue exploitable tout de suite
+Depuis la racine du dépôt, avec Python 3 récent, inspectez le manifeste avant de lancer un serveur.
+
+```sh
+python3 modelhub list
+python3 modelhub profiles
+```
+
+Le profil `daily` regroupe deux modèles. Pour ne lancer qu’un modèle, choisissez son identifiant dans la liste et utilisez `modelhub up qwen3` après installation. Le premier lancement peut télécharger des fichiers volumineux.
+
+**Configuration.** `modelhub continue sync` remplace le fichier cible. Conservez une copie de votre configuration existante ou choisissez un chemin libre avec `modelhub continue sync ./continue-preview.yaml` avant d’intégrer les entrées souhaitées.
+
+Le projet fournit des scripts Unix et Windows. La répartition des contributions humaines et de l’IA reste à préciser.
 
 ## Ce que ce repo fait
 
@@ -22,7 +30,7 @@ Local Model Hub est un petit repo pour:
 ### macOS / Linux
 
 ```bash
-cd path/to/local-model-hub
+cd local-llm-hub
 ./setup.sh
 ./install.sh
 ```
@@ -60,19 +68,19 @@ Synchroniser la config Continue:
 modelhub continue sync
 ```
 
-Démarrer tous les modèles du profil par defaut:
+Démarrer tous les modèles du profil par défaut:
 
 ```bash
 modelhub up
 ```
 
-Démarrer un profil plus leger:
+Démarrer un profil plus léger:
 
 ```bash
 modelhub up daily
 ```
 
-Démarrer un modele precis:
+Démarrer un modèle précis:
 
 ```bash
 gemma4 serve
@@ -80,9 +88,9 @@ qwen3 serve
 qwen3-coder serve
 ```
 
-## Modeles inclus
+## Modèles inclus
 
-Les modeles configures dans ce repo sont:
+Les modèles configurés dans ce repo sont:
 
 - `gemma4` -> `ggml-org/gemma-4-E4B-it-GGUF`
 - `gemma4-26b` -> `ggml-org/gemma-4-26B-A4B-it-GGUF`
@@ -90,26 +98,26 @@ Les modeles configures dans ce repo sont:
 - `qwen3-14b` -> `ggml-org/Qwen3-14B-GGUF`
 - `qwen3-coder` -> `ggml-org/Qwen3-Coder-30B-A3B-Instruct-Q8_0-GGUF`
 
-Chaque entree a son propre port local pour que Continue puisse les distinguer.
+Chaque entrée a son propre port local pour que Continue puisse les distinguer.
 
 ## Profils
 
-Les profils permettent de lancer un groupe de modeles sans memoriser les IDs:
+Les profils permettent de lancer un groupe de modèles sans mémoriser les IDs:
 
-- `all` -> tous les modeles
+- `all` -> tous les modèles
 - `daily` -> `gemma4`, `qwen3`
 - `heavy` -> `gemma4-26b`, `qwen3-14b`, `qwen3-coder`
 - `code` -> `qwen3`, `qwen3-14b`, `qwen3-coder`
 
 ## Continue
 
-Une fois `modelhub continue sync` execute, Continue lit:
+Une fois `modelhub continue sync` exécuté, Continue lit:
 
 ```bash
 ~/.continue/config.yaml
 ```
 
-Tu peux ensuite ouvrir Continue dans VS Code et choisir un modele local dans la liste.
+Tu peux ensuite ouvrir Continue dans VS Code et choisir un modèle local dans la liste.
 
 Si tu modifies `models.json`, relance:
 
@@ -117,9 +125,9 @@ Si tu modifies `models.json`, relance:
 modelhub continue sync
 ```
 
-## Ajouter un nouveau modele
+## Ajouter un nouveau modèle
 
-Ajoute une entree dans [`models.json`](./models.json) avec:
+Ajoute une entrée dans [`models.json`](./models.json) avec:
 
 - `id`
 - `label`
@@ -136,7 +144,7 @@ Ensuite relance:
 modelhub continue sync
 ```
 
-## Utilisation recommandee
+## Utilisation recommandée
 
 Pour un usage quotidien:
 
@@ -144,7 +152,7 @@ Pour un usage quotidien:
 modelhub up daily
 ```
 
-Puis lance Continue dans ton editeur et choisis:
+Puis lance Continue dans ton éditeur et choisis:
 
 - `Gemma 4 Local`
 - `Qwen 3 Local`
@@ -155,9 +163,9 @@ Pour du code plus lourd:
 modelhub up code
 ```
 
-## Depannage
+## Dépannage
 
-Si `llama-server` n'est pas trouve:
+Si `llama-server` n'est pas trouvé :
 
 ```bash
 ./setup.sh
@@ -171,10 +179,10 @@ rehash
 
 Sous Windows, rouvre simplement le terminal après avoir ajouté `~/.local/bin` au `PATH`.
 
-Si Continue ne voit pas les modeles:
+Si Continue ne voit pas les modèles:
 
 ```bash
 modelhub continue sync
 ```
 
-Si un port est deja pris, change le `port` de l'entree concernee dans `models.json`.
+Si un port est déjà pris, change le `port` de l'entrée concernée dans `models.json`.
